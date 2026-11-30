@@ -1,12 +1,134 @@
-﻿<Window x:Class="Velocity.MainWindow"
+<Window x:Class="Velocity.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:Velocity"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        xmlns:m="clr-namespace:Velocity.Models"
+        Title="Velocity" Height="680" Width="1080">
+    <Window.Resources>
+        <x:Array x:Key="StoryStatuses" Type="{x:Type m:StoryStatus}">
+            <m:StoryStatus>Backlog</m:StoryStatus>
+            <m:StoryStatus>InProgress</m:StoryStatus>
+            <m:StoryStatus>Done</m:StoryStatus>
+        </x:Array>
+    </Window.Resources>
 
-    </Grid>
+    <DockPanel Margin="8">
+        <!-- Project list -->
+        <Border DockPanel.Dock="Left" Width="210" Margin="0,0,8,0"
+                BorderBrush="#DDDDDD" BorderThickness="1" CornerRadius="4">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Projects" FontWeight="Bold" Margin="8,8,8,4"/>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="8">
+                    <Button Content="Add" Command="{Binding AddProjectCommand}" Padding="10,2"/>
+                    <Button Content="Delete" Command="{Binding DeleteProjectCommand}" Margin="8,0,0,0" Padding="10,2"/>
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Projects}"
+                         SelectedItem="{Binding SelectedProject}"
+                         DisplayMemberPath="Name" Margin="8,0,8,8"/>
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged">
+
+            <!-- Backlog -->
+            <TabItem Header="Backlog">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="Add story" Command="{Binding AddStoryCommand}" Padding="10,2"/>
+                        <Button Content="Edit" Command="{Binding EditStoryCommand}" Padding="10,2" Margin="8,0,0,0"/>
+                        <Button Content="Delete" Command="{Binding DeleteStoryCommand}" Padding="10,2" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <DataGrid ItemsSource="{Binding BacklogStories}"
+                              SelectedItem="{Binding SelectedBacklogStory}"
+                              AutoGenerateColumns="False" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*"/>
+                            <DataGridTextColumn Header="Story points" Binding="{Binding StoryPoints}" Width="90"/>
+                            <DataGridTextColumn Header="Estimate (days)" Binding="{Binding Estimate}" Width="110"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- Sprints -->
+            <TabItem Header="Sprints">
+                <Grid Margin="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="200"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Sprints" FontWeight="Bold" Margin="0,0,0,4"/>
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button Content="New sprint" Command="{Binding AddSprintCommand}" Padding="10,2"/>
+                            <Button Content="Delete" Command="{Binding DeleteSprintCommand}" Padding="10,2" Margin="8,0,0,0"/>
+                        </StackPanel>
+                        <ListBox ItemsSource="{Binding SelectedProject.Sprints}"
+                                 SelectedItem="{Binding SelectedSprint}"
+                                 DisplayMemberPath="Name"/>
+                    </DockPanel>
+
+                    <DockPanel Grid.Column="1" Margin="16,0,0,0">
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Move from backlog:" VerticalAlignment="Center"/>
+                            <ComboBox ItemsSource="{Binding BacklogStories}"
+                                      SelectedItem="{Binding SelectedBacklogItem}"
+                                      DisplayMemberPath="Title"
+                                      Width="220" Margin="8,0,0,0"/>
+                            <Button Content="Add to sprint" Command="{Binding MoveToSprintCommand}"
+                                    Padding="10,2" Margin="8,0,0,0"/>
+                        </StackPanel>
+
+                        <StackPanel DockPanel.Dock="Top">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <TextBlock Text="Name:" VerticalAlignment="Center"/>
+                                <TextBox Text="{Binding SelectedSprint.Name, UpdateSourceTrigger=PropertyChanged}"
+                                         Width="160" Margin="8,0,0,0"/>
+                                <TextBlock Text="Start:" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                <DatePicker SelectedDate="{Binding SelectedSprint.StartDate}" Width="120" Margin="8,0,0,0"/>
+                                <TextBlock Text="End:" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                <DatePicker SelectedDate="{Binding SelectedSprint.EndDate}" Width="120" Margin="8,0,0,0"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                <Button Content="Add story" Command="{Binding AddSprintStoryCommand}" Padding="10,2"/>
+                                <Button Content="Edit" Command="{Binding EditSprintStoryCommand}" Padding="10,2" Margin="8,0,0,0"/>
+                                <Button Content="Remove from sprint" Command="{Binding RemoveFromSprintCommand}" Padding="10,2" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <DataGrid ItemsSource="{Binding SprintStories}"
+                                  SelectedItem="{Binding SelectedSprintStory}"
+                                  AutoGenerateColumns="False" CanUserAddRows="False">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="*"/>
+                                <DataGridTextColumn Header="Story points" Binding="{Binding StoryPoints}" Width="90"/>
+                                <DataGridTextColumn Header="Estimate (days)" Binding="{Binding Estimate}" Width="110"/>
+                                <DataGridComboBoxColumn Header="Status" Width="110"
+                                                        ItemsSource="{StaticResource StoryStatuses}"
+                                                        SelectedItemBinding="{Binding Status}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
+
+            <!-- Reports -->
+            <TabItem Header="Reports">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <GroupBox Header="Velocity (completed story points per sprint)">
+                        <Canvas x:Name="VelocityCanvas"/>
+                    </GroupBox>
+
+                    <GroupBox Header="Burndown (selected sprint)" Grid.Row="1">
+                        <Canvas x:Name="BurndownCanvas"/>
+                    </GroupBox>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
 </Window>
