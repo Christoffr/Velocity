@@ -7,7 +7,7 @@ namespace Velocity.Views;
 
 public static class ChartRenderer
 {
-    private static readonly Brush LineBrush = new SolidColorBrush(Color.FromRgb(0, 102, 204));
+    private static readonly Brush LineBrush = new SolidColorBrush(Color.FromRgb(0x4F, 0x46, 0xE5));
     private static readonly Brush IdealBrush = new SolidColorBrush(Color.FromRgb(160, 160, 160));
     private static readonly Brush TextBrush = new SolidColorBrush(Color.FromRgb(70, 70, 70));
 
