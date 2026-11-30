@@ -1,0 +1,113 @@
+name: Mistral AI Code Review
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: mistral-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Get PR diff
+        run: |
+          git diff "origin/${{ github.base_ref }}...HEAD" > pr.diff
+          # Cap the diff so the prompt stays within context limits
+          MAX_BYTES=120000
+          SIZE=$(wc -c < pr.diff)
+          if [ "$SIZE" -gt "$MAX_BYTES" ]; then
+            head -c "$MAX_BYTES" pr.diff > pr.diff.tmp
+            printf '\n\n[... diff truncated, %d of %d bytes shown ...]\n' "$MAX_BYTES" "$SIZE" >> pr.diff.tmp
+            mv pr.diff.tmp pr.diff
+          fi
+          echo "Diff size: $(wc -c < pr.diff) bytes"
+
+      - name: Request review from Mistral
+        id: mistral
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+        run: |
+          PROMPT=$(cat <<'EOF'
+          You are a senior code reviewer. Review the following pull request diff for a C#/.NET project.
+          Focus on: correctness, bugs, security issues, performance, naming, and adherence to C# conventions.
+          Ignore trivial style nits. If the change looks good, say so briefly.
+          Respond in GitHub-flavored markdown. Start with a one-line summary, then a "## Findings" section
+          with bullet points referencing file names and line context from the diff. Do not repeat the diff.
+          EOF
+          )
+          DIFF=$(cat pr.diff)
+          jq -n \
+            --arg prompt "$PROMPT" \
+            --arg diff "$DIFF" \
+            '{
+              model: "codestral-latest",
+              messages: [
+                { role: "system", content: $prompt },
+                { role: "user", content: ("Pull request diff:\n```diff\n" + $diff + "\n```") }
+              ],
+              temperature: 0.2
+            }' > payload.json
+
+          HTTP_CODE=$(curl -s -o response.json -w "%{http_code}" \
+            -X POST https://api.mistral.ai/v1/chat/completions \
+            -H "Authorization: Bearer $MISTRAL_API_KEY" \
+            -H "Content-Type: application/json" \
+            -d @payload.json)
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Mistral API returned HTTP $HTTP_CODE:" >&2
+            cat response.json >&2
+            exit 1
+          fi
+
+          jq -r '.choices[0].message.content' response.json > review.md
+          echo "Review length: $(wc -c < review.md) bytes"
+
+      - name: Post review as PR comment
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- mistral-ai-review -->';
+            let review = fs.readFileSync('review.md', 'utf8').trim();
+            if (review.length > 60000) {
+              review = review.slice(0, 60000) + '\n\n[... review truncated ...]';
+            }
+            const body = `${marker}\n## 🤖 Mistral AI Code Review\n\n${review}\n\n<sub>Reviewed commit: ${{ github.event.pull_request.head.sha }}</sub>`;
+
+            const comments = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              per_page: 100,
+            });
+            const existing = comments.data.find(c => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
